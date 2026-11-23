@@ -13,6 +13,22 @@ import org.springframework.web.context.request.WebRequest;
 
 @RestControllerAdvice
 public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
+    @ExceptionHandler(com.ticketing.platform.common.exception.ResourceNotFoundException.class)
+    ProblemDetail notFound(com.ticketing.platform.common.exception.ResourceNotFoundException ex) {
+        return ProblemDetail.forStatusAndDetail(HttpStatus.NOT_FOUND, ex.getMessage());
+    }
+
+    @ExceptionHandler(com.ticketing.platform.catalog.domain.InvalidVenueException.class)
+    ProblemDetail invalidVenue(com.ticketing.platform.catalog.domain.InvalidVenueException ex) {
+        return ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, ex.getMessage());
+    }
+
+    @ExceptionHandler(org.springframework.security.access.AccessDeniedException.class)
+    ProblemDetail forbidden(org.springframework.security.access.AccessDeniedException ex) {
+        return ProblemDetail.forStatusAndDetail(HttpStatus.FORBIDDEN,
+                "You do not have permission to perform this operation.");
+    }
+
     @ExceptionHandler(org.springframework.security.authentication.BadCredentialsException.class)
     ProblemDetail badCredentials(
             org.springframework.security.authentication.BadCredentialsException ex) {
@@ -36,6 +52,5 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
         return handleExceptionInternal(ex, problem, headers, status, request);
     }
 
-    public record FieldError(String field, String message) {
-    }
+    public record FieldError(String field, String message) {}
 }

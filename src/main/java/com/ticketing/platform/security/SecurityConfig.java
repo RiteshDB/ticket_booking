@@ -24,7 +24,8 @@ public class SecurityConfig {
         return http
                 .csrf(csrf -> csrf.ignoringRequestMatchers(
                         "/api/v1/auth/register", "/api/v1/auth/login",
-                        "/api/v1/auth/refresh", "/api/v1/auth/logout"))
+                        "/api/v1/auth/refresh", "/api/v1/auth/logout",
+                        "/api/v1/venues"))
                 .sessionManagement(session -> session
                         .sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(auth -> auth
@@ -34,6 +35,9 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.GET, "/actuator/health",
                                 "/actuator/health/**").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/v1/users/me").authenticated()
+                        .requestMatchers(HttpMethod.GET, "/api/v1/venues",
+                                "/api/v1/venues/*").permitAll()
+                        .requestMatchers(HttpMethod.POST, "/api/v1/venues").authenticated()
                         .anyRequest().denyAll())
                 .oauth2ResourceServer(oauth -> oauth.jwt(Customizer.withDefaults()))
                 .build();
