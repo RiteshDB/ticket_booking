@@ -13,6 +13,16 @@ import org.springframework.web.context.request.WebRequest;
 
 @RestControllerAdvice
 public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
+    @ExceptionHandler(com.ticketing.platform.catalog.domain.InvalidLayoutException.class)
+    ProblemDetail invalidLayout(com.ticketing.platform.catalog.domain.InvalidLayoutException ex) {
+        return ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, ex.getMessage());
+    }
+
+    @ExceptionHandler(com.ticketing.platform.catalog.service.DuplicateScreenException.class)
+    ProblemDetail duplicateScreen(com.ticketing.platform.catalog.service.DuplicateScreenException ex) {
+        return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, ex.getMessage());
+    }
+
     @ExceptionHandler(com.ticketing.platform.common.exception.ResourceNotFoundException.class)
     ProblemDetail notFound(com.ticketing.platform.common.exception.ResourceNotFoundException ex) {
         return ProblemDetail.forStatusAndDetail(HttpStatus.NOT_FOUND, ex.getMessage());
@@ -54,3 +64,4 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
 
     public record FieldError(String field, String message) {}
 }
+
