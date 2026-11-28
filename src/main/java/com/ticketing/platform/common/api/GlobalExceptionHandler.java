@@ -13,6 +13,34 @@ import org.springframework.web.context.request.WebRequest;
 
 @RestControllerAdvice
 public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
+    @ExceptionHandler(com.ticketing.platform.catalog.domain.InvalidInventoryPricingException.class)
+    ProblemDetail invalidInventoryPricing(
+            com.ticketing.platform.catalog.domain.InvalidInventoryPricingException ex) {
+        return ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, ex.getMessage());
+    }
+
+    @ExceptionHandler(com.ticketing.platform.catalog.service.InventoryConflictException.class)
+    ProblemDetail inventoryConflict(com.ticketing.platform.catalog.service.InventoryConflictException ex) {
+        var problem = ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, ex.getMessage());
+        problem.setProperty("code", ex.getCode());
+        return problem;
+    }
+
+    @ExceptionHandler(com.ticketing.platform.catalog.domain.InvalidEventException.class)
+    ProblemDetail invalidEvent(com.ticketing.platform.catalog.domain.InvalidEventException ex) {
+        return ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, ex.getMessage());
+    }
+
+    @ExceptionHandler(com.ticketing.platform.catalog.domain.InvalidScheduleException.class)
+    ProblemDetail invalidSchedule(com.ticketing.platform.catalog.domain.InvalidScheduleException ex) {
+        return ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, ex.getMessage());
+    }
+
+    @ExceptionHandler(com.ticketing.platform.catalog.service.ShowOverlapException.class)
+    ProblemDetail overlappingShow(com.ticketing.platform.catalog.service.ShowOverlapException ex) {
+        return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, ex.getMessage());
+    }
+
     @ExceptionHandler(com.ticketing.platform.catalog.domain.InvalidLayoutException.class)
     ProblemDetail invalidLayout(com.ticketing.platform.catalog.domain.InvalidLayoutException ex) {
         return ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, ex.getMessage());

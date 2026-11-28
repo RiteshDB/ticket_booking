@@ -25,7 +25,9 @@ public class SecurityConfig {
                 .csrf(csrf -> csrf.ignoringRequestMatchers(
                         "/api/v1/auth/register", "/api/v1/auth/login",
                         "/api/v1/auth/refresh", "/api/v1/auth/logout",
-                        "/api/v1/venues", "/api/v1/venues/*/screens"))
+                        "/api/v1/venues", "/api/v1/venues/*/screens",
+                        "/api/v1/events", "/api/v1/venues/*/screens/*/shows",
+                        "/api/v1/venues/*/screens/*/shows/*/seats"))
                 .sessionManagement(session -> session
                         .sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(auth -> auth
@@ -42,8 +44,18 @@ public class SecurityConfig {
                                 "/api/v1/venues/*/screens/*").permitAll()
                         .requestMatchers(HttpMethod.POST,
                                 "/api/v1/venues/*/screens").authenticated()
+                        .requestMatchers(HttpMethod.GET, "/api/v1/events",
+                                "/api/v1/events/*", "/api/v1/venues/*/screens/*/shows",
+                                "/api/v1/venues/*/screens/*/shows/*").permitAll()
+                        .requestMatchers(HttpMethod.POST, "/api/v1/events",
+                                "/api/v1/venues/*/screens/*/shows").authenticated()
+                        .requestMatchers(HttpMethod.GET,
+                                "/api/v1/venues/*/screens/*/shows/*/seats").permitAll()
+                        .requestMatchers(HttpMethod.PUT,
+                                "/api/v1/venues/*/screens/*/shows/*/seats").authenticated()
                         .anyRequest().denyAll())
                 .oauth2ResourceServer(oauth -> oauth.jwt(Customizer.withDefaults()))
                 .build();
     }
 }
+
