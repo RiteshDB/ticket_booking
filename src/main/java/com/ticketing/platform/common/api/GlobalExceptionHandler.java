@@ -13,6 +13,18 @@ import org.springframework.web.context.request.WebRequest;
 
 @RestControllerAdvice
 public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
+    @ExceptionHandler(com.ticketing.platform.booking.domain.InvalidHoldRequestException.class)
+    ProblemDetail invalidHold(com.ticketing.platform.booking.domain.InvalidHoldRequestException ex) {
+        return ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, ex.getMessage());
+    }
+
+    @ExceptionHandler(com.ticketing.platform.booking.service.HoldConflictException.class)
+    ProblemDetail holdConflict(com.ticketing.platform.booking.service.HoldConflictException ex) {
+        var problem = ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, ex.getMessage());
+        problem.setProperty("code", ex.getCode());
+        return problem;
+    }
+
     @ExceptionHandler(com.ticketing.platform.catalog.domain.InvalidInventoryPricingException.class)
     ProblemDetail invalidInventoryPricing(
             com.ticketing.platform.catalog.domain.InvalidInventoryPricingException ex) {
@@ -92,4 +104,3 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
 
     public record FieldError(String field, String message) {}
 }
-

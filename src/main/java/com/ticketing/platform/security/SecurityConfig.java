@@ -27,7 +27,8 @@ public class SecurityConfig {
                         "/api/v1/auth/refresh", "/api/v1/auth/logout",
                         "/api/v1/venues", "/api/v1/venues/*/screens",
                         "/api/v1/events", "/api/v1/venues/*/screens/*/shows",
-                        "/api/v1/venues/*/screens/*/shows/*/seats"))
+                        "/api/v1/venues/*/screens/*/shows/*/seats",
+                        "/api/v1/shows/*/holds", "/api/v1/holds/*"))
                 .sessionManagement(session -> session
                         .sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(auth -> auth
@@ -53,9 +54,11 @@ public class SecurityConfig {
                                 "/api/v1/venues/*/screens/*/shows/*/seats").permitAll()
                         .requestMatchers(HttpMethod.PUT,
                                 "/api/v1/venues/*/screens/*/shows/*/seats").authenticated()
+                        .requestMatchers(HttpMethod.POST, "/api/v1/shows/*/holds").authenticated()
+                        .requestMatchers(HttpMethod.GET, "/api/v1/holds/*").authenticated()
+                        .requestMatchers(HttpMethod.DELETE, "/api/v1/holds/*").authenticated()
                         .anyRequest().denyAll())
                 .oauth2ResourceServer(oauth -> oauth.jwt(Customizer.withDefaults()))
                 .build();
     }
 }
-

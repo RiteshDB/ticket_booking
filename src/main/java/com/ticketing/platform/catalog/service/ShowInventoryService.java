@@ -14,6 +14,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.Clock;
 import java.util.List;
 import java.util.UUID;
+import com.ticketing.platform.common.time.DatabaseTime;
 
 @Service
 @Transactional(readOnly = true)
@@ -26,10 +27,11 @@ public class ShowInventoryService {
     private final ShowSeatRepository showSeats;
     private final UserRepository users;
     private final Clock clock;
+    private final DatabaseTime databaseTime;
 
     public ShowInventoryService(VenueRepository venues, ScreenRepository screens, ShowRepository shows,
                                 SeatRepository physicalSeats, ShowInventoryRepository inventories,
-                                ShowSeatRepository showSeats, UserRepository users, Clock clock) {
+                                ShowSeatRepository showSeats, UserRepository users, Clock clock, DatabaseTime databaseTime) {
         this.venues = venues;
         this.screens = screens;
         this.shows = shows;
@@ -38,6 +40,7 @@ public class ShowInventoryService {
         this.showSeats = showSeats;
         this.users = users;
         this.clock = clock;
+        this.databaseTime = databaseTime;
     }
 
     @Transactional
@@ -89,11 +92,12 @@ public class ShowInventoryService {
     private ShowSeatMapResponse readMap(UUID venueId, ShowInventory inventory) {
         var seats = showSeats.findByShowIdOrderByRowLabelAscSeatNumberAsc(inventory.getShowId());
         if (seats.size() != inventory.getSeatCount()) throw InventoryConflictException.inconsistent();
+        var now = databaseTime.now();
         int available = (int) seats.stream()
-                .filter(seat -> seat.getStatus() == ShowSeatStatus.AVAILABLE).count();
+                .filter(seat -> seat.effectiveStatusAt(now) == ShowSeatStatus.AVAILABLE).count();
         return new ShowSeatMapResponse(inventory.getShowId(), venueId, inventory.getScreenId(),
                 inventory.getCurrency(), seats.size(), available,
-                seats.stream().map(ShowSeatResponse::from).toList());
+                seats.stream().map(seat -> ShowSeatResponse.from(seat, now)).toList());
     }
 
     private Venue venue(UUID id) {
@@ -106,4 +110,3 @@ public class ShowInventoryService {
 
     public record InitializationResult(ShowSeatMapResponse seatMap, boolean created) {}
 }
-

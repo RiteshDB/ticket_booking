@@ -6,6 +6,7 @@ import java.util.List;
 import java.util.UUID;
 
 public interface ShowSeatRepository extends JpaRepository<ShowSeat, UUID> {
+    java.util.List<ShowSeat> findByHoldId(UUID holdId);
     List<ShowSeat> findByShowIdOrderByRowLabelAscSeatNumberAsc(UUID showId);
 }
 

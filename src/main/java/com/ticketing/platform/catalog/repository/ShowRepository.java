@@ -12,6 +12,10 @@ import java.util.UUID;
 
 public interface ShowRepository extends JpaRepository<Show, UUID> {
     @org.springframework.data.jpa.repository.Lock(jakarta.persistence.LockModeType.PESSIMISTIC_WRITE)
+    @Query("select s from Show s where s.id = :id")
+    Optional<Show> lockForHolds(@Param("id") UUID id);
+
+    @org.springframework.data.jpa.repository.Lock(jakarta.persistence.LockModeType.PESSIMISTIC_WRITE)
     @Query("select s from Show s where s.id = :id and s.screenId = :screenId")
     Optional<Show> lockForInventory(@Param("id") UUID id, @Param("screenId") UUID screenId);
 
@@ -22,4 +26,3 @@ public interface ShowRepository extends JpaRepository<Show, UUID> {
     Page<Show> findStartingInWindow(@Param("screenId") UUID screenId,
                                     @Param("from") Instant from, @Param("to") Instant to, Pageable pageable);
 }
-

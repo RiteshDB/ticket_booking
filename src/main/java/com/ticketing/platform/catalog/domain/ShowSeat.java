@@ -2,6 +2,8 @@ package com.ticketing.platform.catalog.domain;
 
 import com.ticketing.platform.common.domain.BaseEntity;
 import jakarta.persistence.*;
+import java.time.Instant;
+import java.util.Objects;
 import java.util.UUID;
 
 @Entity
@@ -25,6 +27,10 @@ public class ShowSeat extends BaseEntity {
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 20)
     private ShowSeatStatus status;
+    @Column(name = "hold_id")
+    private UUID holdId;
+    @Column(name = "hold_expires_at")
+    private Instant holdExpiresAt;
 
     protected ShowSeat() {}
 
@@ -44,6 +50,31 @@ public class ShowSeat extends BaseEntity {
     }
 
     public UUID getShowId() { return showId; }
+    public ShowSeatStatus effectiveStatusAt(Instant now) {
+        return status == ShowSeatStatus.HELD && !holdExpiresAt.isAfter(now)
+                ? ShowSeatStatus.AVAILABLE : status;
+    }
+
+    public void placeHold(UUID holdId, Instant expiresAt) {
+        if (status != ShowSeatStatus.AVAILABLE) {
+            throw new IllegalStateException("Release an expired claim before placing a new hold.");
+        }
+        this.holdId = Objects.requireNonNull(holdId);
+        this.holdExpiresAt = Objects.requireNonNull(expiresAt);
+        this.status = ShowSeatStatus.HELD;
+    }
+
+    public void releaseHold(UUID expectedHoldId) {
+        if (status != ShowSeatStatus.HELD || !Objects.equals(holdId, expectedHoldId)) {
+            throw new IllegalStateException("The seat is not claimed by this hold.");
+        }
+        this.status = ShowSeatStatus.AVAILABLE;
+        this.holdId = null;
+        this.holdExpiresAt = null;
+    }
+
+    public UUID getHoldId() { return holdId; }
+    public Instant getHoldExpiresAt() { return holdExpiresAt; }
     public UUID getScreenId() { return screenId; }
     public UUID getSeatId() { return seatId; }
     public String getRowLabel() { return rowLabel; }
