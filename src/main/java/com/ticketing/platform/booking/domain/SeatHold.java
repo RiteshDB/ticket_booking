@@ -38,7 +38,8 @@ public class SeatHold extends BaseEntity {
     @CollectionTable(name = "seat_hold_items", joinColumns = @JoinColumn(name = "hold_id"))
     private List<HoldSeatSnapshot> seats = new ArrayList<>();
 
-    protected SeatHold() {}
+    protected SeatHold() {
+    }
 
     public SeatHold(UUID showId, UUID customerId, UUID requestId, Instant now,
                     Instant showStartsAt, String currency, List<ShowSeat> selected) {
@@ -75,6 +76,14 @@ public class SeatHold extends BaseEntity {
         this.closedAt = expired ? expiresAt : now;
     }
 
+    public void convert(Instant confirmedAt) {
+        if (status != HoldStatus.ACTIVE || confirmedAt.isBefore(heldAt)
+                || !expiresAt.isAfter(confirmedAt)) {
+            throw new IllegalStateException("Only a live active hold can be converted.");
+        }
+        this.status = HoldStatus.CONVERTED;
+        this.closedAt = confirmedAt;
+    }
     public UUID getShowId() { return showId; }
     public UUID getCustomerId() { return customerId; }
     public UUID getRequestId() { return requestId; }

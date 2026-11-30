@@ -31,6 +31,8 @@ public class ShowSeat extends BaseEntity {
     private UUID holdId;
     @Column(name = "hold_expires_at")
     private Instant holdExpiresAt;
+    @Column(name = "booking_id")
+    private UUID bookingId;
 
     protected ShowSeat() {}
 
@@ -73,6 +75,18 @@ public class ShowSeat extends BaseEntity {
         this.holdExpiresAt = null;
     }
 
+    public void confirmBooking(UUID expectedHoldId, UUID bookingId, Instant confirmedAt) {
+        if (status != ShowSeatStatus.HELD || !Objects.equals(holdId, expectedHoldId)
+                || !holdExpiresAt.isAfter(confirmedAt)) {
+            throw new IllegalStateException("A live matching claim is required.");
+        }
+        this.bookingId = Objects.requireNonNull(bookingId);
+        this.status = ShowSeatStatus.BOOKED;
+        this.holdId = null;
+        this.holdExpiresAt = null;
+    }
+
+    public UUID getBookingId() { return bookingId; }
     public UUID getHoldId() { return holdId; }
     public Instant getHoldExpiresAt() { return holdExpiresAt; }
     public UUID getScreenId() { return screenId; }
@@ -83,3 +97,4 @@ public class ShowSeat extends BaseEntity {
     public long getPriceMinor() { return priceMinor; }
     public ShowSeatStatus getStatus() { return status; }
 }
+

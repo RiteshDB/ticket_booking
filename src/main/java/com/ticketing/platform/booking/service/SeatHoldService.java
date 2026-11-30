@@ -88,6 +88,7 @@ public class SeatHoldService {
                 .orElseThrow(() -> new ResourceNotFoundException("Hold"));
         shows.lockForHolds(showId).orElseThrow(() -> new ResourceNotFoundException("Show"));
         var hold = owned(holdId, customerId); // First entity load happens AFTER the show lock.
+        if (hold.getStatus() == HoldStatus.CONVERTED) throw HoldConflictException.converted();
         close(hold, time.now());
     }
 
@@ -140,3 +141,4 @@ public class SeatHoldService {
 
     public record CreationResult(HoldResponse hold, boolean created) {}
 }
+
