@@ -64,6 +64,8 @@ class BookingFlowIntegrationTest {
         for (UUID id : accounts) {
             jdbc.update("UPDATE show_seats SET status = 'AVAILABLE', booking_id = NULL "
                     + "WHERE booking_id IN (SELECT id FROM bookings WHERE customer_id = ?)", id);
+            jdbc.update("DELETE FROM booking_allocations WHERE booking_id IN "
+                    + "(SELECT id FROM bookings WHERE customer_id = ?)", id);
             jdbc.update("DELETE FROM booking_items WHERE booking_id IN "
                     + "(SELECT id FROM bookings WHERE customer_id = ?)", id);
             jdbc.update("DELETE FROM bookings WHERE customer_id = ?", id);
@@ -410,6 +412,7 @@ class BookingFlowIntegrationTest {
         assertThat(injected).isTrue();
         assertThat(count("bookings", f)).isZero();
         assertThat(count("booking_items", f)).isZero();
+        assertThat(count("booking_allocations", f)).isZero();
         assertThat(holdStatus(hold)).isEqualTo("ACTIVE");
         assertThat(versions(f)).isEqualTo(before);
         assertThat(confirm(c, hold).getResponse().getStatus()).isEqualTo(201);
@@ -422,7 +425,7 @@ class BookingFlowIntegrationTest {
         UUID booking = id(confirm(c, hold));
         assertThatThrownBy(() -> jdbc.update("INSERT INTO bookings "
                 + "SELECT ?,hold_id,show_id,customer_id,status,confirmed_at,currency,seat_count,total_minor,"
-                + "created_at,updated_at,version FROM bookings WHERE id=?", UUID.randomUUID(), booking))
+                + "created_at,updated_at,version,cancelled_at FROM bookings WHERE id=?", UUID.randomUUID(), booking))
                 .isInstanceOf(DataIntegrityViolationException.class);
         assertThatThrownBy(() -> jdbc.update("UPDATE bookings SET customer_id=? WHERE id=?", other.id(), booking))
                 .isInstanceOf(DataIntegrityViolationException.class);
@@ -433,7 +436,7 @@ class BookingFlowIntegrationTest {
     }
 
     @Test
-    void databaseAlsoRejectsASecondBookingItemForTheSameInventorySeat() throws Exception {
+    void databaseRejectsASecondActiveAllocationButAllowsHistoricalMembership() throws Exception {
         var f=fixture("STANDARD"); var c=actor(Role.USER); var selected=List.of(f.seats().get(0));
         UUID old = createHold(c,f,UUID.randomUUID(),selected);
         mvc.perform(delete(holdPath(old)).header("Authorization",bearer(c))).andExpect(status().isNoContent());
@@ -441,10 +444,13 @@ class BookingFlowIntegrationTest {
         UUID booking = id(confirm(c,next)), fake = UUID.randomUUID();
         // Deliberately invalid lifecycle fixture: SQL bypasses application orchestration.
         jdbc.update("INSERT INTO bookings SELECT ?,?,show_id,customer_id,status,confirmed_at,currency,"
-                + "seat_count,total_minor,created_at,updated_at,version FROM bookings WHERE id=?",fake,old,booking);
-        assertThatThrownBy(() -> jdbc.update("INSERT INTO booking_items "
+                + "seat_count,total_minor,created_at,updated_at,version,cancelled_at FROM bookings WHERE id=?",fake,old,booking);
+        jdbc.update("INSERT INTO booking_items "
                 + "SELECT ?,?,show_id,show_seat_id,row_label,seat_number,price_minor FROM booking_items "
-                + "WHERE booking_id=?",fake,old,booking)).isInstanceOf(DataIntegrityViolationException.class);
+                + "WHERE booking_id=?",fake,old,booking);
+        assertThatThrownBy(() -> jdbc.update("INSERT INTO booking_allocations "
+                + "SELECT show_seat_id,?,show_id FROM booking_items WHERE booking_id=?",fake,fake))
+                .isInstanceOf(DataIntegrityViolationException.class);
     }
 
     @Test
@@ -472,7 +478,7 @@ class BookingFlowIntegrationTest {
     void proxyRejectsForgedActorAndMissingAuthentication() throws Exception {
         var f=fixture("STANDARD"); var a=actor(Role.USER); var b=actor(Role.USER);
         UUID hold=createHold(b,f,UUID.randomUUID(),List.of(f.seats().get(0)));
-        SecurityContextHolder.getContext().setAuthentication(new JwtAuthenticationToken(decoder.decode(a.token())));
+        SecurityContextHolder.getContext().setAuthentication(new JwtAuthenticationToken(decoder.decode(a.token()),List.of()));
         assertThatThrownBy(() -> bookings.confirm(hold,b.id())).isInstanceOf(AccessDeniedException.class);
         assertThatThrownBy(() -> bookings.get(UUID.randomUUID(),b.id())).isInstanceOf(AccessDeniedException.class);
         SecurityContextHolder.clearContext();

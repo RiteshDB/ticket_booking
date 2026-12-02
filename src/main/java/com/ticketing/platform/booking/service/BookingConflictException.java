@@ -9,6 +9,10 @@ public class BookingConflictException extends RuntimeException {
     }
 
     public String getCode() { return code; }
+    public static BookingConflictException cancellationClosed() {
+        return new BookingConflictException("BOOKING_CANCELLATION_CLOSED",
+                "A new cancellation must be decided before show start.");
+    }
     public static BookingConflictException expired() {
         return new BookingConflictException("HOLD_EXPIRED", "The hold deadline has been reached.");
     }

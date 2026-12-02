@@ -3,6 +3,7 @@ package com.ticketing.platform.booking.service;
 import com.ticketing.platform.booking.api.BookingResponse;
 import com.ticketing.platform.booking.domain.*;
 import com.ticketing.platform.booking.repository.BookingRepository;
+import com.ticketing.platform.booking.repository.BookingAllocationRepository;
 import com.ticketing.platform.booking.repository.SeatHoldRepository;
 import com.ticketing.platform.catalog.domain.Show;
 import com.ticketing.platform.catalog.domain.ShowSeat;
@@ -28,16 +29,18 @@ public class BookingService {
     private final ShowSeatRepository showSeats;
     private final SeatHoldRepository holds;
     private final BookingRepository bookings;
+    private final BookingAllocationRepository allocations;
     private final DatabaseTime time;
 
     public BookingService(ShowRepository shows, ShowInventoryRepository inventories,
                           ShowSeatRepository showSeats, SeatHoldRepository holds,
-                          BookingRepository bookings, DatabaseTime time) {
+                          BookingRepository bookings, BookingAllocationRepository allocations, DatabaseTime time) {
         this.shows = shows;
         this.inventories = inventories;
         this.showSeats = showSeats;
         this.holds = holds;
         this.bookings = bookings;
+        this.allocations = allocations;
         this.time = time;
     }
 
@@ -72,18 +75,60 @@ public class BookingService {
         var confirmedAt = time.now();
         requireConfirmable(hold, show, confirmedAt);
         var booking = bookings.saveAndFlush(new Booking(hold, confirmedAt));
+        allocations.insert(booking); // Insert-only, unique current allocation per show-seat.
         claims.forEach(seat -> seat.confirmBooking(holdId, booking.getId(), confirmedAt));
         hold.convert(confirmedAt);
         showSeats.flush(); // Header, item snapshots, converted hold and all seats commit together.
         return new ConfirmationResult(BookingResponse.from(booking), true);
     }
 
+    @Transactional
     @PreAuthorize("@holdAccess.isSelf(authentication, #customerId)")
     public BookingResponse get(UUID bookingId, @P("customerId") UUID customerId) {
-        var booking = bookings.findByIdAndCustomerId(bookingId, customerId)
-                .orElseThrow(() -> new ResourceNotFoundException("Booking"));
+        lockOwnedShow(bookingId, customerId); // Multi-query consistency during cancellation.
+        var booking = ownedBooking(bookingId, customerId);
         verifyBooking(booking, ownedHold(booking.getHoldId(), customerId));
         return BookingResponse.from(booking);
+    }
+
+    @Transactional
+    @PreAuthorize("@holdAccess.isSelf(authentication, #customerId)")
+    public BookingResponse cancel(UUID bookingId, @P("customerId") UUID customerId) {
+        var show = lockOwnedShow(bookingId, customerId);
+        var now = time.now(); // After any lock wait, before the first booking entity load.
+        var booking = ownedBooking(bookingId, customerId);
+        verifyBooking(booking, ownedHold(booking.getHoldId(), customerId));
+        if (booking.getStatus() == BookingStatus.CANCELLED) return BookingResponse.from(booking);
+        requireCancellable(booking, show, now);
+        var claims = showSeats.findByBookingId(bookingId);
+        var cancelledAt = time.now(); // Validation can cross the cutoff.
+        requireCancellable(booking, show, cancelledAt);
+        claims.forEach(seat -> seat.releaseBooking(bookingId));
+        showSeats.flush(); // Clear FK-backed claims before deleting current allocations.
+        if (allocations.deleteByBookingId(bookingId) != booking.getSeatCount()) {
+            throw BookingConflictException.inconsistent();
+        }
+        booking.cancel(cancelledAt);
+        bookings.flush(); // Same transaction: never commit released seats independently.
+        return BookingResponse.from(booking);
+    }
+
+    private Show lockOwnedShow(UUID bookingId, UUID customerId) {
+        var showId = bookings.findOwnedShowId(bookingId, customerId)
+                .orElseThrow(() -> new ResourceNotFoundException("Booking"));
+        return shows.lockForHolds(showId).orElseThrow(() -> new ResourceNotFoundException("Show"));
+    }
+
+    private Booking ownedBooking(UUID bookingId, UUID customerId) {
+        return bookings.findByIdAndCustomerId(bookingId, customerId)
+                .orElseThrow(() -> new ResourceNotFoundException("Booking"));
+    }
+
+    private void requireCancellable(Booking booking, Show show, Instant now) {
+        if (booking.getStatus() != BookingStatus.CONFIRMED || now.isBefore(booking.getConfirmedAt())) {
+            throw BookingConflictException.inconsistent();
+        }
+        if (!show.getStartsAt().isAfter(now)) throw BookingConflictException.cancellationClosed();
     }
 
     private void requireConfirmable(SeatHold hold, Show show, Instant now) {
@@ -108,7 +153,7 @@ public class BookingService {
     private void verifyBooking(Booking booking, SeatHold hold) {
         var expected = holdValues(hold);
         var items = booking.getSeats();
-        if (hold.getStatus() != HoldStatus.CONVERTED || booking.getStatus() != BookingStatus.CONFIRMED
+        if (hold.getStatus() != HoldStatus.CONVERTED
                 || !booking.getHoldId().equals(hold.getId())
                 || !booking.getShowId().equals(hold.getShowId())
                 || !booking.getCustomerId().equals(hold.getCustomerId())
@@ -124,7 +169,20 @@ public class BookingService {
         var snapshot = items.stream().collect(Collectors.toMap(BookingSeatSnapshot::getShowSeatId, SeatValue::from));
         var claims = showSeats.findByBookingId(booking.getId());
         var actual = claims.stream().collect(Collectors.toMap(ShowSeat::getId, SeatValue::from));
-        if (!snapshot.equals(expected) || !actual.equals(expected)
+        var ledger = allocations.findByBookingId(booking.getId());
+        if (!snapshot.equals(expected)) throw BookingConflictException.inconsistent();
+        if (booking.getStatus() == BookingStatus.CANCELLED) {
+            if (booking.getCancelledAt() == null || booking.getCancelledAt().isBefore(booking.getConfirmedAt())
+                    || !claims.isEmpty() || !ledger.isEmpty()) throw BookingConflictException.inconsistent();
+            // Historical seats may now be AVAILABLE, HELD, or BOOKED by somebody else.
+            return;
+        }
+        if (booking.getStatus() != BookingStatus.CONFIRMED || booking.getCancelledAt() != null
+                || ledger.size() != expected.size()
+                || !ledger.stream().map(BookingAllocationRepository.Allocation::showSeatId)
+                .collect(Collectors.toSet()).equals(expected.keySet())
+                || ledger.stream().anyMatch(item -> !booking.getShowId().equals(item.showId()))
+                || !actual.equals(expected)
                 || claims.stream().anyMatch(seat -> seat.getStatus() != ShowSeatStatus.BOOKED
                 || seat.getHoldId() != null || seat.getHoldExpiresAt() != null)) {
             throw BookingConflictException.inconsistent();

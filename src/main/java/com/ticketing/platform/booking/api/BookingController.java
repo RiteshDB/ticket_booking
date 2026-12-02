@@ -29,5 +29,12 @@ public class BookingController {
     public BookingResponse get(@PathVariable UUID bookingId, @AuthenticationPrincipal Jwt jwt) {
         return bookings.get(bookingId, UUID.fromString(jwt.getSubject()));
     }
+
+    @PutMapping("/bookings/{bookingId}/cancellation")
+    public BookingResponse cancel(@PathVariable UUID bookingId,
+                                  @RequestBody(required = false) String body, @AuthenticationPrincipal Jwt jwt) {
+        if (body != null && !body.isBlank()) throw new InvalidBookingRequestException();
+        return bookings.cancel(bookingId, UUID.fromString(jwt.getSubject()));
+    }
 }
 

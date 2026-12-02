@@ -86,6 +86,14 @@ public class ShowSeat extends BaseEntity {
         this.holdExpiresAt = null;
     }
 
+    public void releaseBooking(UUID expectedBookingId) {
+        if (status != ShowSeatStatus.BOOKED || !Objects.equals(bookingId, expectedBookingId)) {
+            throw new IllegalStateException("The seat is not allocated to this booking.");
+        }
+        this.status = ShowSeatStatus.AVAILABLE;
+        this.bookingId = null;
+    }
+
     public UUID getBookingId() { return bookingId; }
     public UUID getHoldId() { return holdId; }
     public Instant getHoldExpiresAt() { return holdExpiresAt; }

@@ -18,10 +18,12 @@ public class Booking extends BaseEntity {
     @Column(name = "customer_id", nullable = false, updatable = false)
     private UUID customerId;
     @Enumerated(EnumType.STRING)
-    @Column(nullable = false, length = 20, updatable = false)
+    @Column(nullable = false, length = 20)
     private BookingStatus status;
     @Column(name = "confirmed_at", nullable = false, updatable = false)
     private Instant confirmedAt;
+    @Column(name = "cancelled_at")
+    private Instant cancelledAt;
     @Column(nullable = false, length = 3, updatable = false)
     private String currency;
     @Column(name = "seat_count", nullable = false, updatable = false)
@@ -52,6 +54,16 @@ public class Booking extends BaseEntity {
                 .map(item -> new BookingSeatSnapshot(holdId, item)).toList());
     }
 
+    public void cancel(Instant cancelledAt) {
+        Objects.requireNonNull(cancelledAt);
+        if (status != BookingStatus.CONFIRMED || cancelledAt.isBefore(confirmedAt)) {
+            throw new IllegalStateException("Only a confirmed booking can be cancelled at a valid time.");
+        }
+        this.status = BookingStatus.CANCELLED;
+        this.cancelledAt = cancelledAt;
+    }
+
+    public Instant getCancelledAt() { return cancelledAt; }
     public UUID getHoldId() { return holdId; }
     public UUID getShowId() { return showId; }
     public UUID getCustomerId() { return customerId; }

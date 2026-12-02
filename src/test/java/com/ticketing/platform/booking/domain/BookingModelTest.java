@@ -84,6 +84,48 @@ class BookingModelTest {
                 .containsExactly(25000L, 50000L);
     }
 
+    @Test
+    void cancellationPreservesIdentityPriceAndHistoricalItems() {
+        var hold=hold();
+        var booking=new Booking(hold,now.plusSeconds(10));
+        var seats=booking.getSeats();
+        booking.cancel(now.plusSeconds(20));
+        assertThat(booking.getStatus()).isEqualTo(BookingStatus.CANCELLED);
+        assertThat(booking.getCancelledAt()).isEqualTo(now.plusSeconds(20));
+        assertThat(booking.getConfirmedAt()).isEqualTo(now.plusSeconds(10));
+        assertThat(booking.getSeats()).containsExactlyElementsOf(seats);
+        assertThat(booking.getTotalMinor()).isEqualTo(75000);
+        assertThat(booking.getHoldId()).isEqualTo(hold.getId());
+        assertThat(BookingResponse.from(booking).cancelledAt()).isEqualTo(now.plusSeconds(20));
+    }
+
+    @Test
+    void domainRejectsBackdatedOrRepeatedCancellation() {
+        var booking=new Booking(hold(),now.plusSeconds(10));
+        assertThatThrownBy(() -> booking.cancel(now.plusSeconds(9))).isInstanceOf(IllegalStateException.class);
+        assertThatThrownBy(() -> booking.cancel(null)).isInstanceOf(NullPointerException.class);
+        booking.cancel(now.plusSeconds(10)); // Equality with confirmation is valid.
+        assertThatThrownBy(() -> booking.cancel(now.plusSeconds(20))).isInstanceOf(IllegalStateException.class);
+        assertThat(booking.getCancelledAt()).isEqualTo(now.plusSeconds(10));
+    }
+
+    @Test
+    void releasingBookingRequiresExactCurrentBookingAndAllowsANewHold() {
+        var seat=seats().getFirst(); var hold=UUID.randomUUID(); var booking=UUID.randomUUID();
+        seat.placeHold(hold,now.plusSeconds(300));
+        seat.confirmBooking(hold,booking,now.plusSeconds(10));
+        assertThatThrownBy(() -> seat.releaseBooking(UUID.randomUUID())).isInstanceOf(IllegalStateException.class);
+        seat.releaseBooking(booking);
+        assertThat(seat.getStatus()).isEqualTo(ShowSeatStatus.AVAILABLE);
+        assertThat(seat.getBookingId()).isNull();
+        assertThat(seat.getHoldId()).isNull();
+        assertThat(seat.getHoldExpiresAt()).isNull();
+        assertThatThrownBy(() -> seat.releaseBooking(booking)).isInstanceOf(IllegalStateException.class);
+        var next=UUID.randomUUID();
+        seat.placeHold(next,now.plusSeconds(500));
+        assertThat(seat.getHoldId()).isEqualTo(next);
+    }
+
     private SeatHold hold() {
         var selected = seats();
         return persisted(new SeatHold(selected.getFirst().getShowId(), UUID.randomUUID(), UUID.randomUUID(),
