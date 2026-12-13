@@ -56,6 +56,8 @@ public class SecurityConfig {
                                 "/api/v1/venues/*/screens/*/shows/*/seats").permitAll()
                         .requestMatchers(HttpMethod.PUT,
                                 "/api/v1/venues/*/screens/*/shows/*/seats").authenticated()
+                        .requestMatchers(HttpMethod.GET, "/api/v1/organizer/summary",
+                                "/api/v1/organizer/shows").authenticated()
                         .requestMatchers(HttpMethod.POST, "/api/v1/shows/*/holds").authenticated()
                         .requestMatchers(HttpMethod.GET, "/api/v1/holds/*").authenticated()
                         .requestMatchers(HttpMethod.DELETE, "/api/v1/holds/*").authenticated()
