@@ -59,7 +59,7 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.GET, "/api/v1/holds/*").authenticated()
                         .requestMatchers(HttpMethod.DELETE, "/api/v1/holds/*").authenticated()
                         .requestMatchers(HttpMethod.PUT, "/api/v1/holds/*/booking").authenticated()
-                        .requestMatchers(HttpMethod.GET, "/api/v1/bookings/*").authenticated()
+                        .requestMatchers(HttpMethod.GET, "/api/v1/bookings","/api/v1/bookings/*").authenticated()
                         .requestMatchers(HttpMethod.PUT, "/api/v1/bookings/*/cancellation").authenticated()
                         .anyRequest().denyAll())
                 .oauth2ResourceServer(oauth -> oauth.jwt(Customizer.withDefaults()))
