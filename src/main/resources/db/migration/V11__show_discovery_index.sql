@@ -1,0 +1,1 @@
+CREATE INDEX ix_shows_starts_at_id ON shows(starts_at, id);

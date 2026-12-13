@@ -38,6 +38,7 @@ public class SecurityConfig {
                                 "/api/v1/auth/logout").permitAll()
                         .requestMatchers(HttpMethod.GET, "/actuator/health",
                                 "/actuator/health/**").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/v1/discovery/shows").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/v1/users/me").authenticated()
                         .requestMatchers(HttpMethod.GET, "/api/v1/venues",
                                 "/api/v1/venues/*").permitAll()
