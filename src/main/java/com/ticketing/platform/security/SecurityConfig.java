@@ -28,8 +28,9 @@ public class SecurityConfig {
                         "/api/v1/venues", "/api/v1/venues/*/screens",
                         "/api/v1/events", "/api/v1/venues/*/screens/*/shows",
                         "/api/v1/venues/*/screens/*/shows/*/seats",
-                        "/api/v1/shows/*/holds", "/api/v1/holds/*",
-                        "/api/v1/holds/*/booking", "/api/v1/bookings/*/cancellation"))
+                        "/api/v1/shows/*/holds", "/api/v1/holds/*/booking",
+                        "/api/v1/holds/*/payments", "/api/v1/payments/*/cancellation",
+                        "/api/v1/bookings/*/cancellation", "/api/v1/holds/*"))
                 .sessionManagement(session -> session
                         .sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(auth -> auth
@@ -64,6 +65,9 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.PUT, "/api/v1/holds/*/booking").authenticated()
                         .requestMatchers(HttpMethod.GET, "/api/v1/bookings","/api/v1/bookings/*").authenticated()
                         .requestMatchers(HttpMethod.PUT, "/api/v1/bookings/*/cancellation").authenticated()
+                        .requestMatchers(HttpMethod.POST, "/api/v1/holds/*/payments").authenticated()
+                        .requestMatchers(HttpMethod.GET, "/api/v1/payments/*").authenticated()
+                        .requestMatchers(HttpMethod.PUT, "/api/v1/payments/*/cancellation").authenticated()
                         .anyRequest().denyAll())
                 .oauth2ResourceServer(oauth -> oauth.jwt(Customizer.withDefaults()))
                 .build();

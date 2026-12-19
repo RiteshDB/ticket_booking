@@ -40,3 +40,7 @@ app:
     issuer: https://ticketing.local
     audience: ticketing-api
     access-token-ttl: 15m
+
+booking:
+  payments:
+    required: ${BOOKING_PAYMENTS_REQUIRED:false}

@@ -31,10 +31,11 @@ public class BookingService {
     private final BookingRepository bookings;
     private final BookingAllocationRepository allocations;
     private final DatabaseTime time;
+    private final PaymentRequirement payments;
 
     public BookingService(ShowRepository shows, ShowInventoryRepository inventories,
                           ShowSeatRepository showSeats, SeatHoldRepository holds,
-                          BookingRepository bookings, BookingAllocationRepository allocations, DatabaseTime time) {
+                          BookingRepository bookings, BookingAllocationRepository allocations, DatabaseTime time, PaymentRequirement payments) {
         this.shows = shows;
         this.inventories = inventories;
         this.showSeats = showSeats;
@@ -42,6 +43,7 @@ public class BookingService {
         this.bookings = bookings;
         this.allocations = allocations;
         this.time = time;
+        this.payments = payments;
     }
 
     @Transactional
@@ -59,6 +61,7 @@ public class BookingService {
             return new ConfirmationResult(BookingResponse.from(existing.get()), false);
         }
         requireConfirmable(hold, show, now);
+        payments.requireSettled(hold); // Under the show lock, so a payment cannot change meanwhile.
         var expected = holdValues(hold);
         var inventory = inventories.findByShowId(showId).orElseThrow(InventoryConflictException::notReady);
         if (!inventory.getCurrency().equals(hold.getCurrency())) throw HoldConflictException.inconsistent();

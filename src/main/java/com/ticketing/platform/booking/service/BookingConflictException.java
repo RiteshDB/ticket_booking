@@ -25,5 +25,10 @@ public class BookingConflictException extends RuntimeException {
     public static BookingConflictException inconsistent() {
         return new BookingConflictException("BOOKING_INCONSISTENT", "Booking data requires investigation.");
     }
+
+    public static BookingConflictException paymentRequired() {
+        return new BookingConflictException("PAYMENT_REQUIRED", "A successful payment is required to confirm this hold.");
+    }
+
 }
 
