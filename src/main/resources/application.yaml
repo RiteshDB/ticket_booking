@@ -40,7 +40,15 @@ app:
     issuer: https://ticketing.local
     audience: ticketing-api
     access-token-ttl: 15m
+  payments:
+    webhook:
+      # Empty keeps the webhook endpoint switched off. Use at least 32 random characters.
+      secret: ${PAYMENT_WEBHOOK_SECRET:}
+      previous-secret: ${PAYMENT_WEBHOOK_PREVIOUS_SECRET:}
+      tolerance: 5m
 
 booking:
   payments:
     required: ${BOOKING_PAYMENTS_REQUIRED:false}
+
+

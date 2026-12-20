@@ -32,37 +32,64 @@ public class PaymentSettlementService {
         this.time = time;
     }
 
+    /** Result of an outcome that may be refused for a business reason without throwing. */
+    public record Attempt(PaymentResponse payment, PaymentConflictException conflict) {
+        public boolean applied() { return conflict == null; }
+    }
+
     @Transactional
     public PaymentResponse succeed(UUID paymentId) {
-        var now = lockShowAndReadClock(paymentId);
-        var payment = payments.lockById(paymentId).orElseThrow(() -> new ResourceNotFoundException("Payment"));
-        if (payment.getStatus() == PaymentStatus.SUCCEEDED) return PaymentResponse.from(payment, now);
-        if (payment.getStatus() != PaymentStatus.PENDING) throw PaymentConflictException.notPending();
-        if (payment.effectiveStatusAt(now) == PaymentStatus.EXPIRED) throw PaymentConflictException.expired();
-        var hold = holds.findById(payment.getHoldId()).orElseThrow(PaymentConflictException::inconsistent);
-        if (hold.effectiveStatusAt(now) != HoldStatus.ACTIVE
-                || hold.getTotalMinor() != payment.getAmountMinor()
-                || !hold.getCurrency().equals(payment.getCurrency())) {
-            throw PaymentConflictException.holdNotPayable();
-        }
-        payment.succeed(now);
-        payments.flush();
-        return PaymentResponse.from(payment, now);
+        return orThrow(trySucceed(paymentId));
     }
 
     @Transactional
     public PaymentResponse fail(UUID paymentId, String failureCode) {
+        return orThrow(tryFail(paymentId, failureCode));
+    }
+
+    /**
+     * Same rules as {@link #succeed}, but a refusal is returned instead of thrown. Throwing through a
+     * transactional proxy would mark a surrounding transaction rollback-only, which the webhook
+     * must avoid because it records the refusal in the same transaction.
+     */
+    @Transactional
+    public Attempt trySucceed(UUID paymentId) {
+        var now = lockShowAndReadClock(paymentId);
+        var payment = payments.lockById(paymentId).orElseThrow(() -> new ResourceNotFoundException("Payment"));
+        if (payment.getStatus() == PaymentStatus.SUCCEEDED) return new Attempt(PaymentResponse.from(payment, now), null);
+        if (payment.getStatus() != PaymentStatus.PENDING) return refused(PaymentConflictException.notPending());
+        if (payment.effectiveStatusAt(now) == PaymentStatus.EXPIRED) return refused(PaymentConflictException.expired());
+        var hold = holds.findById(payment.getHoldId()).orElseThrow(PaymentConflictException::inconsistent);
+        if (hold.effectiveStatusAt(now) != HoldStatus.ACTIVE
+                || hold.getTotalMinor() != payment.getAmountMinor()
+                || !hold.getCurrency().equals(payment.getCurrency())) {
+            return refused(PaymentConflictException.holdNotPayable());
+        }
+        payment.succeed(now);
+        payments.flush();
+        return new Attempt(PaymentResponse.from(payment, now), null);
+    }
+
+    @Transactional
+    public Attempt tryFail(UUID paymentId, String failureCode) {
         var now = lockShowAndReadClock(paymentId);
         var payment = payments.lockById(paymentId).orElseThrow(() -> new ResourceNotFoundException("Payment"));
         if (payment.getStatus() == PaymentStatus.FAILED && failureCode != null
                 && failureCode.equals(payment.getFailureCode())) {
-            return PaymentResponse.from(payment, now); // Replay of the same provider outcome.
+            return new Attempt(PaymentResponse.from(payment, now), null); // Replay of the same provider outcome.
         }
-        if (payment.getStatus() != PaymentStatus.PENDING) throw PaymentConflictException.notPending();
-        if (payment.effectiveStatusAt(now) == PaymentStatus.EXPIRED) throw PaymentConflictException.expired();
+        if (payment.getStatus() != PaymentStatus.PENDING) return refused(PaymentConflictException.notPending());
+        if (payment.effectiveStatusAt(now) == PaymentStatus.EXPIRED) return refused(PaymentConflictException.expired());
         payment.fail(failureCode, now);
         payments.flush();
-        return PaymentResponse.from(payment, now);
+        return new Attempt(PaymentResponse.from(payment, now), null);
+    }
+
+    private static Attempt refused(PaymentConflictException conflict) { return new Attempt(null, conflict); }
+
+    private static PaymentResponse orThrow(Attempt attempt) {
+        if (attempt.conflict() != null) throw attempt.conflict();
+        return attempt.payment();
     }
 
     /** Persists the expiry of every overdue pending payment. Returns how many were changed. */

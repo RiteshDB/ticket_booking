@@ -30,7 +30,8 @@ public class SecurityConfig {
                         "/api/v1/venues/*/screens/*/shows/*/seats",
                         "/api/v1/shows/*/holds", "/api/v1/holds/*/booking",
                         "/api/v1/holds/*/payments", "/api/v1/payments/*/cancellation",
-                        "/api/v1/bookings/*/cancellation", "/api/v1/holds/*"))
+                        "/api/v1/bookings/*/cancellation", "/api/v1/holds/*",
+                        "/api/v1/webhooks/payments"))
                 .sessionManagement(session -> session
                         .sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(auth -> auth
@@ -68,6 +69,7 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.POST, "/api/v1/holds/*/payments").authenticated()
                         .requestMatchers(HttpMethod.GET, "/api/v1/payments/*").authenticated()
                         .requestMatchers(HttpMethod.PUT, "/api/v1/payments/*/cancellation").authenticated()
+                        .requestMatchers(HttpMethod.POST, "/api/v1/webhooks/payments").permitAll()
                         .anyRequest().denyAll())
                 .oauth2ResourceServer(oauth -> oauth.jwt(Customizer.withDefaults()))
                 .build();

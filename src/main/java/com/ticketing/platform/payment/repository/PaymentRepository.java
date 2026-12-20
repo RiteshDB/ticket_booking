@@ -14,6 +14,13 @@ import java.util.Optional;
 import java.util.UUID;
 
 public interface PaymentRepository extends JpaRepository<Payment, UUID> {
+    /** Amount and currency only. Reading these does not load the entity into the session. */
+    record Terms(long amountMinor, String currency) {}
+
+    @Query("select new com.ticketing.platform.payment.repository.PaymentRepository$Terms(p.amountMinor, p.currency) "
+            + "from Payment p where p.id = :id")
+    Optional<Terms> findTerms(@Param("id") UUID id);
+
     Optional<Payment> findByCustomerIdAndRequestId(UUID customerId, UUID requestId);
 
     Optional<Payment> findByIdAndCustomerId(UUID id, UUID customerId);

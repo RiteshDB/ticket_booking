@@ -63,8 +63,12 @@ public class Payment extends BaseEntity {
         this.completedAt = now;
     }
 
+    public static boolean isValidFailureCode(String code) {
+        return code != null && code.matches("[A-Z][A-Z0-9_]{2,39}");
+    }
+
     public void fail(String code, Instant now) {
-        if (code == null || !code.matches("[A-Z][A-Z0-9_]{2,39}")) {
+        if (!isValidFailureCode(code)) {
             throw new IllegalArgumentException("Failure code must be 3 to 40 upper-case letters, digits, or underscores.");
         }
         requireLive(now);
